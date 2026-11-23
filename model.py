@@ -347,7 +347,7 @@ def make_optimizer(params, lr=1e-2, kind='sgd'):
 
       # when we have assymetrical or unfamiliar container type:
       else:
-        raise TypeError(f'Unsupported parameter container type: {type(p)}')
+        raise TypeError(f'Unsupported parameter container type: {type(params)}')
     # Since we have different kinds of parameter containes we need to deel with each one:
     def step(grads):
       _update_inplace(params , grads) # underscore is convetion for in-place operations
