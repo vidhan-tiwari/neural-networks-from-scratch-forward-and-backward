@@ -415,8 +415,112 @@ def train(model, loss_fn, optimizer, x, y, epochs, batch_size, seed=0):
       )
     return loss_history
 
-# Step 12 - design_network (not yet solved)
-# TODO: implement
+# Step 12 - design_network
+def design_network(input_dim, num_classes, seed=0):
+    """Design and train a net that solves a nonlinear classification task.
+
+    Inputs:
+      input_dim: int, feature dimension
+      num_classes: int, number of classes
+      seed: int, RNG seed for reproducibility
+
+    Returns:
+      model: trained sequential model (forward/backward/params)
+      metrics: dict with
+        'accuracy': float >= 0.90 on an evaluation set,
+        'x': np.ndarray (N, input_dim) eval features (N >= 50),
+        'y': np.ndarray (N,) integer eval labels.
+      The eval set (x, y) must not be linearly separable to high accuracy
+      (< 0.82 for a linear classifier), and the model's true accuracy on
+      it must match metrics['accuracy'] and be >= 0.90.
+    """
+    # TODO: your approach here
+    rng = np.random.RandomState(seed)
+
+    n_train_per_class = 200
+    n_eval_per_class = 50
+    x_train , y_train , x_eval , y_eval = [],[],[],[]
+
+    for c in range(num_classes):
+      n_total = n_train_per_class + n_eval_per_class
+      # sampling random - normal directions of total count train+ eval
+      dirs = rng.normal(size = (n_total, input_dim))
+      # normalize each row 
+      norms = np.linalg.norm(dirs , axis = 1 , keepdims =  True)
+      unit_dirs = dirs /np.maximum(norms , 1e-12) # scape mechanism when norm is zero
+      radii = (0.5 + 1.0 * c ) + rng.normal(0.0 , 0.08 ,size = (n_total , 1))
+
+      # we get the shell when we multiply radii with unit normal directions
+      x_class = unit_dirs * radii
+
+      y_class = np.full(n_total , c , dtype = np.int64)
+
+      x_train.append(x_class[:n_train_per_class])
+      x_eval.append(x_class[n_train_per_class:])
+      y_train.append(y_class[:n_train_per_class])
+      y_eval.append(y_class[n_train_per_class:])
+    
+    x_train = np.vstack(x_train).astype(np.float64)
+    x_eval = np.vstack(x_eval).astype(np.float64)
+    y_train = np.concatenate(y_train)
+    y_eval = np.concatenate(y_eval)
+
+    rearranged_train_indices = rng.permutation(x_train.shape[0])
+    rearranged_eval_indices = rng.permutation(x_eval.shape[0])
+
+    x_train = x_train[rearranged_train_indices]
+    y_train = y_train[rearranged_train_indices]
+
+    x_eval = x_eval[rearranged_eval_indices]
+    y_eval = y_eval[rearranged_eval_indices]
+
+    # step 2 keeping seed same as global
+    np.random.seed(seed)
+    layers = []
+    hidden_1 = 64
+    hidden_2 = 32
+
+    d1 = make_dense(input_dim , hidden_1,initialize_weights) # returns a dict {'params','forward','backward'}
+    layers.append(d1)
+
+    a1 = make_activation(kind = 'relu') # also returns same type of dict but 'params' key has an empty dict
+    layers.append(a1)
+
+    d2 = make_dense(hidden_1 , hidden_2 , initialize_weights) 
+    layers.append(d2)
+
+    a2 = make_activation(kind = 'relu')
+    layers.append(a2)
+
+    d3 = make_dense(hidden_2 , num_classes , initialize_weights)
+    layers.append(d3)
+
+    model = make_sequential(layers) # model initialisation 
+    params = model['params']
+
+    # initialise hyper-parameters
+    learning_rate = 0.08
+    epochs = 100
+    batch_size = 32
+
+    optimizer = make_optimizer(params, lr = learning_rate ) # its a dict with step function as value 
+    loss_fn = make_loss() # returns a callable
+
+    #  training returns a list of floats 
+    loss_history = train(model , loss_fn, optimizer , x_train , y_train ,epochs, batch_size, seed = seed)
+
+    logits , caches = model['forward'](x_eval)
+
+    # convert logits into solid class labels 
+    preds =  np.argmax(logits , axis  = 1 )
+
+    eval_accuracy = float(np.mean(preds == y_eval))
+
+    return model, {
+      'accuracy' : eval_accuracy,
+      'x': x_eval,
+      'y' : y_eval
+    }
 
 # Step 13 - improve_generalization (not yet solved)
 # TODO: implement
